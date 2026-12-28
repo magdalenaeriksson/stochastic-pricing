@@ -75,7 +75,7 @@ The speed is the main evidence for changing volatility: at most 1 in 2,000 simul
 A low Kupiec p-value means that the number of breaches is wrong. A low Christoffersen p-value means that breaches follow each other (clusters). The quantile loss, which scores the VaR forecasts on all days, is almost the same for the three models. As a check, Heston with a 5-day window has 73 breaches at 95% and 32 at 99%.
 
 ### Do the 29 Heston breaches show that jumps are needed?
-No. The same backtest on simulated Heston markets **without** jumps were run, for 12 combinations of speed (2.5 to 8) and vol-of-vol (0.3 to 0.8), with 1,000 series each. The average number of breaches at 99% was between 17 and 31, instead of 10. With a vol-of-vol of 0.6 or more, 16% to 62% of the series had at least 29 breaches. The slow variance estimate alone can therefore explain the SMI result.
+No. The same backtest on simulated Heston markets **without** jumps was run, for 12 combinations of speed (2.5 to 8) and vol-of-vol (0.3 to 0.8), with 1,000 series each. The average number of breaches at 99% was between 17 and 31, instead of 10. With a vol-of-vol of 0.6 or more, 16% to 62% of the series had at least 29 breaches. The slow variance estimate alone can therefore explain the SMI result.
 
 ## Limits
 - **Few breaches at 99%.** With about 10 expected breaches, a model that produces 1.5 times too many is detected only about a third of the time. The clustering test at 99% rests on 1 to 4 pairs of neighbouring breach days.

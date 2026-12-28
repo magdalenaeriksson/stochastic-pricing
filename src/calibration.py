@@ -130,8 +130,9 @@ def merton_loglik(log_returns:np.ndarray, mu:float, sigma:float, lambda_j:float,
 def calibrate_merton(prices:np.ndarray, dt:float, sigma_j_min:float=0.005, start=None):
     """ maximum likelihood calibration, starting from calibrate_merton_moments (unless start is given).
 
-    sigma_j has a lower bound: otherwise the likelihood can grow without limit
-    by placing an infinitely narrow jump on a single observation. """
+    sigma has a lower bound: the likelihood grows without limit if sigma -> 0 while the
+    distribution without jumps is centred on a single observed return.
+    sigma_j_min is an extra limit that rules out jumps of almost identical size. """
     prices = np.asarray(prices)
     r = np.diff(np.log(prices))
 
