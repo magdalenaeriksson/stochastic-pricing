@@ -151,4 +151,37 @@ def plot_real_vs_simulated(prices: np.ndarray,
         plt.savefig(save_path, dpi=200)
         #print("saved to:", Path(save_path).resolve())
 
+def plot_var_breaches(forecasts, alpha:float=0.99, save_path:str=None):
+    """ plot daily returns with the VaR forecast of each model, and mark the breaches
+        forecasts : table returned by backtest.forecast_var_es """
+    r = 100 * forecasts["return"]
+    # (color, marker, marker size): nested sizes, so that breaches of several models on one day stay visible
+    styles = {"GBM": ("#257de0", "s", 90), "Merton": ("#f47230", "D", 190), "Heston": ("#00b894", "o", 26)}
+
+    fig, ax = plt.subplots(figsize=(12, 5.5))
+    ax.vlines(r.index, 0, r, color="#b0b0b0", lw=0.8, zorder=1)
+
+    for model, (color, marker, size) in styles.items():
+        var = 100 * forecasts[f"{model}_VaR_{alpha}"]
+        breach = r < -var
+        ax.plot(var.index, -var, color=color, lw=1.6, zorder=2,
+                label=f"{model}: {alpha:.0%} VaR and breaches ({breach.sum()})", marker=marker,
+                markevery=[], markerfacecolor=color if model == "Heston" else "none", markersize=7)
+        ax.scatter(r.index[breach], r[breach], s=size, marker=marker, zorder=3, linewidths=1.6,
+                   edgecolors=color, facecolors=color if model == "Heston" else "none")
+
+    ax.axhline(0, color="#666666", lw=0.8)
+    ax.set_title(f"Daily SMI returns and {alpha:.0%} VaR forecasts, {r.index[0].year}-{r.index[-1].year} "
+                 f"(expected breaches: {(1 - alpha) * len(r):.0f})")
+    ax.set_ylabel("daily log-return [%]")
+    ax.margins(x=0.01)
+    ax.grid(True, axis="y", color="#e5e5e5", lw=0.8)
+    ax.set_axisbelow(True)
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, -0.2), ncol=3, frameon=False)
+    fig.tight_layout()
+
+    if save_path:
+        fig.savefig(save_path, dpi=200)
+
 

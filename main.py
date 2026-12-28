@@ -4,10 +4,15 @@ Main file to simulate stochastic price processes and compare with observed marke
 from src.cli import build_parser
 from src.models import GBMParams, OUParams, HestonParams, MertonParams
 from src.simulation import simulate_gbm, simulate_ou, simulate_heston, simulate_merton
-from src.utils import load_prices
 
+from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
+
+def load_calibration_prices():
+    """ SMI closing prices of the calibration period (2015-2021), downloaded if needed """
+    from data.data import CALIBRATION_END, load_smi
+    return load_smi().loc[:CALIBRATION_END].to_numpy()
 
 def plot(times, data, name):
     """ plot simulated price paths """
@@ -19,6 +24,7 @@ def plot(times, data, name):
     plt.ylabel("value")
     plt.grid(True)
     #plt.tight_layout()
+    Path("plots").mkdir(exist_ok=True)
     plt.savefig(f"plots/{name.lower()}_paths.png", dpi=300)
     print(f"✅ {name} plot saved to plots/{name.lower()}_paths.png")
 
@@ -55,7 +61,7 @@ def get_gbm_params(args):
     if args.calibrated:
         from src.calibration import calibrate_gbm
 
-        prices = load_prices(args.data_path, args.price_col)
+        prices = load_calibration_prices()
 
         mu_hat, sigma_hat = calibrate_gbm(prices, args.dt)
         return GBMParams(mu=mu_hat, 
@@ -73,7 +79,7 @@ def get_ou_params(args):
     if args.calibrated:
         from src.calibration import calibrate_ou
 
-        prices = load_prices(args.data_path, args.price_col)
+        prices = load_calibration_prices()
 
         theta_hat, mu_hat, sigma_hat = calibrate_ou(np.log(prices), args.dt)
         return OUParams(theta=theta_hat, 
@@ -92,7 +98,7 @@ def get_heston_params(args):
     if args.calibrated:
         from src.calibration import calibrate_gbm, calibrate_heston
 
-        prices = load_prices(args.data_path, args.price_col)
+        prices = load_calibration_prices()
         mu_hat, _ = calibrate_gbm(prices, args.dt)   # ignore GBM sigma here
         kappa_hat, theta_hat, xi_hat, rho_hat, v0 = calibrate_heston(prices, args.dt)
         return HestonParams(mu=mu_hat,
@@ -115,7 +121,7 @@ def get_merton_params(args):
     if args.calibrated:
         from src.calibration import calibrate_merton
 
-        prices = load_prices(args.data_path, args.price_col)
+        prices = load_calibration_prices()
         
         mu_hat, sigma_hat, lambda_j_hat, mu_j_hat, sigma_j_hat = calibrate_merton(prices, args.dt)
         return MertonParams(mu=mu_hat,

@@ -33,11 +33,8 @@ def build_parser():
     parser.add_argument("--T",       type=float, default=1.0,   )
     parser.add_argument("--dt",      type=float, default=1/252, )
     parser.add_argument("--n_paths", type=int,   default=10,    )
-    parser.add_argument("--seed",    type=int,   default=None,  help="random seed (None = non-reproducible runs)")
 
-    # calibration & data file specs
-    parser.add_argument("--calibrated", action="store_true", help="use calibrated parameters instead of manually set params.")
-    parser.add_argument("--data_path",  type=str, default="data/SPY.csv")
-    parser.add_argument("--price_col",  type=str, default="Price", help="name of price column in data file")
+    # calibration
+    parser.add_argument("--calibrated", action="store_true", help="use parameters calibrated on SMI data (2015-2021) instead of manually set params.")
 
     return parser

@@ -2,6 +2,6 @@ __pycache__/
 *.pyc
 .venv/
 .ipynb_checkpoints/
-data/
-plots/
+data/*.csv
 .vscode/
+.DS_Store

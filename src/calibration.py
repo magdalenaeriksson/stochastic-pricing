@@ -2,6 +2,8 @@
 Parameter calibration routines for stochastic price models.
 """
 import numpy as np
+from scipy.optimize import minimize
+from scipy.special import gammaln, logsumexp
 from src.utils import realized_variance
 
 def calibrate_gbm(prices:np.ndarray, dt:float):
@@ -43,7 +45,8 @@ def fit_variance_to_ou(v_t:np.ndarray, dt:float):
 
     # residual
     res = v_next - (alpha + beta * v_t_prev) # shocks to the variance process, used to compute correlation
-    xi_hat = np.std(res, ddof=1) / np.sqrt(dt)
+    # Var(res) = xi^2 * mean(v) * dt, see section 4.3.4 in the PDF
+    xi_hat = np.std(res, ddof=1) / np.sqrt(np.mean(v_t_prev) * dt)
 
     # continous-time parameters
     kappa_hat = (1 - beta) / dt
@@ -52,18 +55,25 @@ def fit_variance_to_ou(v_t:np.ndarray, dt:float):
     return kappa_hat, theta_hat, xi_hat, res
 
 def estimate_rho(log_returns:np.ndarray, res:np.ndarray):
-    r = log_returns[1:] # make same length as v_next which is one step ahead
+    r = log_returns[-len(res):] # returns on the same days as v_next
     rho_hat = np.corrcoef(r, res)[0,1]
     return rho_hat
 
-def calibrate_heston(S:np.ndarray, dt:float):
-    v_t, log_returns = realized_variance(S, dt)
+def calibrate_heston(S:np.ndarray, dt:float, window:int=21):
+    """ regression on realized variance. The windows overlap, so kappa and xi depend
+        strongly on the window length, even for data with constant volatility """
+    v_t, log_returns = realized_variance(S, dt, window)
     kappa, theta, xi, res = fit_variance_to_ou(v_t, dt)
     rho = estimate_rho(log_returns, res)
     v0 = v_t[-1]
     return kappa, theta, xi, rho, v0
 
-def calibrate_merton(prices:np.array, dt:float):
+def forecast_variance(v_t:np.ndarray, kappa:float, theta:float, dt:float):
+    """ next-day Heston variance: move one step from v_t towards the long-run level theta """
+    return np.maximum(v_t + kappa * (theta - v_t) * dt, 0)
+
+def calibrate_merton_moments(prices:np.ndarray, dt:float):
+    """ rule-of-thumb calibration with fixed jump sizes, used as starting point for calibrate_merton """
     r = np.diff(np.log(prices))
 
     mean_r  = np.mean(r)
@@ -98,5 +108,49 @@ def calibrate_merton(prices:np.array, dt:float):
 
     return mu, sigma, lambda_j, mu_j, sigma_j
 
+def gbm_loglik(log_returns:np.ndarray, mu:float, sigma:float, dt:float):
+    """ log-likelihood of log-returns under GBM """
+    mean, var = (mu - 0.5 * sigma**2) * dt, sigma**2 * dt
+    return np.sum(-0.5 * (np.log(2 * np.pi * var) + (log_returns - mean)**2 / var))
 
+def merton_loglik(log_returns:np.ndarray, mu:float, sigma:float, lambda_j:float, mu_j:float, sigma_j:float,
+                  dt:float, max_jumps:int=20):
+    """ log-likelihood of log-returns under Merton: given n jumps in a day the return is normal,
+        so the density is a sum of normals weighted by the Poisson probability of n jumps """
+    r = np.asarray(log_returns)[:, None]
+    n = np.arange(max_jumps + 1)
 
+    log_weight = -lambda_j * dt + n * np.log(lambda_j * dt) - gammaln(n + 1)
+    mean = (mu - 0.5 * sigma**2) * dt + n * mu_j
+    var  = sigma**2 * dt + n * sigma_j**2
+
+    log_normal = -0.5 * (np.log(2 * np.pi * var) + (r - mean)**2 / var)
+    return np.sum(logsumexp(log_weight + log_normal, axis=1))
+
+def calibrate_merton(prices:np.ndarray, dt:float, sigma_j_min:float=0.005, start=None):
+    """ maximum likelihood calibration, starting from calibrate_merton_moments (unless start is given).
+
+    sigma_j has a lower bound: otherwise the likelihood can grow without limit
+    by placing an infinitely narrow jump on a single observation. """
+    prices = np.asarray(prices)
+    r = np.diff(np.log(prices))
+
+    # parameter bounds; lambda_j is capped at one jump per time step
+    bounds = [(-5, 5), (1e-3, 5), (1e-4, 1/dt), (-0.5, 0.5), (sigma_j_min, 0.5)]
+    # typical parameter sizes, so that the optimizer works with numbers of similar magnitude
+    scale = np.array([0.1, 0.1, 10, 0.01, 0.01])
+
+    if start is None:
+        start = calibrate_merton_moments(prices, dt)
+    start = np.clip(start, *np.transpose(bounds))
+
+    fit = minimize(lambda x: -merton_loglik(r, *(x * scale), dt), start / scale,
+                   bounds=[(lo/s, hi/s) for (lo, hi), s in zip(bounds, scale)],
+                   method="L-BFGS-B", options={"maxiter": 1000, "maxfun": 20000})
+    params = fit.x * scale
+
+    # GBM is Merton without jumps, so a lower likelihood means that the optimizer failed
+    if merton_loglik(r, *params, dt) < gbm_loglik(r, *calibrate_gbm(prices, dt), dt):
+        raise RuntimeError(f"Merton calibration failed: {fit.message}")
+
+    return tuple(float(p) for p in params)

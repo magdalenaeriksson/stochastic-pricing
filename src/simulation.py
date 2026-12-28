@@ -57,8 +57,7 @@ def simulate_heston(params, seed:int=None):
                 + xi * np.sqrt(v_prev) * np.sqrt(dt) * z_corr
         v[t] = np.maximum(v[t], 0)
 
-        S[t] = S[t-1] + mu * S[t-1] * dt \
-                + np.sqrt(v_prev) * S[t-1] * np.sqrt(dt) * z1
+        S[t] = S[t-1] * np.exp((mu - 0.5 * v_prev) * dt + np.sqrt(v_prev * dt) * z1)
 
     return times, S, v
 
@@ -67,16 +66,17 @@ def simulate_merton(params, seed:int=None):
     rng = np.random.default_rng(seed)
 
     n_steps = int(T / dt) 
-    times = np.linspace(0, T, n_steps)
-    S = np.zeros((n_steps, n_paths))
+    times = np.linspace(0, T, n_steps+1)
+    S = np.zeros((n_steps+1, n_paths))
     S[0] = S0
 
-    for t in range(1, n_steps):
+    for t in range(1, n_steps+1):
         z   = rng.standard_normal(n_paths)
         Nj  = rng.poisson(lambda_j * dt, size=n_paths)
         
-        J = np.exp(mu_j + sigma_j * rng.standard_normal(n_paths))-1
+        # sum of Nj independent log-jumps, each N(mu_j, sigma_j^2)
+        jumps = Nj * mu_j + np.sqrt(Nj) * sigma_j * rng.standard_normal(n_paths)
 
-        S[t] = S[t-1] + mu * S[t-1] * dt + sigma * S[t-1] * np.sqrt(dt) * z + S[t-1] * Nj * J # jump to linear order
+        S[t] = S[t-1] * np.exp((mu - 0.5 * sigma**2) * dt + sigma * np.sqrt(dt) * z + jumps)
 
     return times, S
