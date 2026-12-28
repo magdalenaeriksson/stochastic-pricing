@@ -46,7 +46,7 @@ An Ornstein-Uhlenbeck (OU) model is also implemented, but it has neither jumps n
 
 The Merton jumps are small and frequent, about one every three trading days. They describe fat tails in general rather than rare crashes.
 
-The models and estimators are derived in [`docs/stochastic_models_estimation.pdf`](docs/stochastic_models_estimation.pdf).
+The models and estimators are derived in [`docs/stochastic_models_calibration.pdf`](docs/stochastic_models_calibration.pdf).
 
 ## Results
 

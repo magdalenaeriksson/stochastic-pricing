@@ -5,3 +5,5 @@ __pycache__/
 data/*.csv
 .vscode/
 .DS_Store
+plots/*
+!plots/var_breaches.png
